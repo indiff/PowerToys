@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PowerToys 体积优化构建配置 -->
+<!-- Size Optimization Build Configuration -->
+<Project>
+  
+  <!-- 基础优化配置 -->
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <!-- 编译器优化 -->
+    <Optimize>true</Optimize>
+    <OptimizeForSize>true</OptimizeForSize>
+    <InlineFunctionExpansion>OnlyExplicitInline</InlineFunctionExpansion>
+    <FavorSizeOrSpeed>Size</FavorSizeOrSpeed>
+    
+    <!-- 链接器优化 -->
+    <LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <EnableCOMDATFolding>true</EnableCOMDATFolding>
+    <OptimizeReferences>true</OptimizeReferences>
+    
+    <!-- 调试信息控制 -->
+    <DebugType>none</DebugType>
+    <GenerateDebugInformation>false</GenerateDebugInformation>
+    <GenerateMapFile>false</GenerateMapFile>
+    
+    <!-- 运行时库优化 -->
+    <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+    <BufferSecurityCheck>false</BufferSecurityCheck>
+    
+    <!-- 代码生成优化 -->
+    <StringPooling>true</StringPooling>
+    <FunctionLevelLinking>true</FunctionLevelLinking>
+    <EnableIntrinsicFunctions>true</IntrinsicFunctions>
+    <FloatingPointModel>Fast</FloatingPointModel>
+    
+    <!-- 移除未使用代码 -->
+    <RemoveUnreferencedCodeData>true</RemoveUnreferencedCodeData>
+    <EnableCOMDATFolding>true</EnableCOMDATFolding>
+  </PropertyGroup>
+
+  <!-- .NET 项目优化 -->
+  <PropertyGroup Condition="'$(Configuration)'=='Release' AND '$(TargetFramework)'!=''">
+    <!-- 发布优化 -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <PublishSingleFile>false</PublishSingleFile>
+    <SelfContained>false</SelfContained>
+    
+    <!-- 程序集优化 -->
+    <TrimMode>link</TrimMode>
+    <TrimmerRemoveSymbols>true</TrimmerRemoveSymbols>
+    <DebuggerSupport>false</DebuggerSupport>
+    <EnableUnsafeUTF7Encoding>false</EnableUnsafeUTF7Encoding>
+    <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
+    
+    <!-- 移除未使用功能 -->
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    
+    <!-- 压缩资源 -->
+    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
+    <EmbedUntrackedSources>false</EmbedUntrackedSources>
+  </PropertyGroup>
+
+  <!-- 资源文件优化 -->
+  <PropertyGroup>
+    <!-- 图像压缩 -->
+    <CompressImages>true</CompressImages>
+    <ImageCompressionQuality>85</ImageCompressionQuality>
+    
+    <!-- 本地化资源优化 -->
+    <SatelliteResourceLanguages>en;zh-CN;ja;fr;de;es</SatelliteResourceLanguages>
+    <EmbedAllSources>false</EmbedAllSources>
+  </PropertyGroup>
+
+  <!-- 依赖项优化 -->
+  <PropertyGroup>
+    <!-- WebView2 优化 -->
+    <WebView2Distribution>Evergreen</WebView2Distribution>
+    <WebView2InstallKind>SharedRuntime</WebView2InstallKind>
+    
+    <!-- VC++ 运行时优化 -->
+    <VCRedistVersion>Minimal</VCRedistVersion>
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+
+  <!-- 模块化构建配置 -->
+  <PropertyGroup>
+    <!-- 核心模块（始终包含） -->
+    <CoreModules>Runner;SettingsUI;Common</CoreModules>
+    
+    <!-- 可选模块（按需构建） -->
+    <OptionalModules Condition="'$(BuildProfile)'=='Full'">
+      FancyZones;PowerRename;ImageResizer;Launcher;ColorPicker;
+      KeyboardManager;PowerOCR;AdvancedPaste;Awake;AlwaysOnTop;
+      MouseUtils;ShortcutGuide;FileLocksmith;Peek;RegistryPreview;
+      CropAndLock;EnvironmentVariables;Hosts;MeasureTool;
+      MouseWithoutBorders;NewPlus;PowerAccent;Workspaces;ZoomIt
+    </OptionalModules>
+    
+    <OptionalModules Condition="'$(BuildProfile)'=='Essential'">
+      FancyZones;PowerRename;Launcher;ColorPicker;KeyboardManager
+    </OptionalModules>
+    
+    <OptionalModules Condition="'$(BuildProfile)'=='Minimal'">
+      FancyZones;Launcher
+    </OptionalModules>
+  </PropertyGroup>
+
+  <!-- 构建后优化任务 -->
+  <Target Name="OptimizeOutput" AfterTargets="Build" Condition="'$(Configuration)'=='Release'">
+    <Message Text="开始执行体积优化..." />
+    
+    <!-- 压缩可执行文件 -->
+    <Exec Command="upx --best --lzma $(OutputPath)*.exe" 
+          ContinueOnError="true" 
+          Condition="Exists('$(MSBuildProgramFiles32)\upx\upx.exe')" />
+    
+    <!-- 压缩DLL文件 -->
+    <Exec Command="upx --best --lzma $(OutputPath)*.dll" 
+          ContinueOnError="true"
+          Condition="Exists('$(MSBuildProgramFiles32)\upx\upx.exe')" />
+    
+    <!-- 移除PDB文件 -->
+    <ItemGroup>
+      <PdbFiles Include="$(OutputPath)**\*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(PdbFiles)" ContinueOnError="true" />
+    
+    <!-- 移除XML文档文件 -->
+    <ItemGroup>
+      <XmlDocFiles Include="$(OutputPath)**\*.xml" />
+    </ItemGroup>
+    <Delete Files="@(XmlDocFiles)" ContinueOnError="true" />
+    
+    <!-- 移除符号文件 -->
+    <ItemGroup>
+      <SymbolFiles Include="$(OutputPath)**\*.symbols" />
+    </ItemGroup>
+    <Delete Files="@(SymbolFiles)" ContinueOnError="true" />
+    
+    <Message Text="体积优化完成。" />
+  </Target>
+
+  <!-- 大小监控任务 -->
+  <Target Name="MonitorSize" AfterTargets="OptimizeOutput" Condition="'$(Configuration)'=='Release'">
+    <ItemGroup>
+      <OutputFiles Include="$(OutputPath)**\*.*" />
+    </ItemGroup>
+    
+    <!-- 计算总大小 -->
+    <GetFileSize Files="@(OutputFiles)">
+      <Output TaskParameter="TotalSize" PropertyName="TotalOutputSize" />
+    </GetFileSize>
+    
+    <Message Text="构建输出总大小: $(TotalOutputSize) 字节" />
+    
+    <!-- 大小警告 -->
+    <Warning Text="构建输出超过200MB，建议检查优化配置。" 
+             Condition="'$(TotalOutputSize)' &gt; '209715200'" />
+  </Target>
+
+  <!-- 自定义任务：计算文件大小 -->
+  <UsingTask TaskName="GetFileSize" TaskFactory="CodeTaskFactory" 
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <TotalSize ParameterType="System.Int64" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs">
+        <![CDATA[
+        long totalSize = 0;
+        foreach (var file in Files)
+        {
+          if (System.IO.File.Exists(file.ItemSpec))
+          {
+            var info = new System.IO.FileInfo(file.ItemSpec);
+            totalSize += info.Length;
+          }
+        }
+        TotalSize = totalSize;
+        ]]>
+      </Code>
+    </Task>
+  </UsingTask>
+
+  <!-- 模块选择性编译 -->
+  <Choose>
+    <When Condition="'$(BuildProfile)'=='Minimal'">
+      <PropertyGroup>
+        <DefineConstants>$(DefineConstants);MINIMAL_BUILD</DefineConstants>
+        <ExcludeNonEssentialModules>true</ExcludeNonEssentialModules>
+      </PropertyGroup>
+    </When>
+    <When Condition="'$(BuildProfile)'=='Essential'">
+      <PropertyGroup>
+        <DefineConstants>$(DefineConstants);ESSENTIAL_BUILD</DefineConstants>
+        <ExcludeAdvancedModules>true</ExcludeAdvancedModules>
+      </PropertyGroup>
+    </When>
+    <Otherwise>
+      <PropertyGroup>
+        <DefineConstants>$(DefineConstants);FULL_BUILD</DefineConstants>
+      </PropertyGroup>
+    </Otherwise>
+  </Choose>
+
+</Project>
